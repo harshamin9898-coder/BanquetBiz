@@ -1,0 +1,446 @@
+// ========================================
+// Sample Venue Data
+// ========================================
+const venueData = [
+  {
+    id: 1,
+    name: "The Guild Inn Estate",
+    location: "scarborough",
+    locationDisplay: "Scarborough",
+    rating: 4.9,
+    reviewCount: 262,
+    capacitySeated: 1000,
+    capacityStanding: 2000,
+    image: "[images.unsplash.com](https://images.unsplash.com/photo-1519167758481-83f550bb49b3?w=600&q=80)",
+    amenities: ["catering", "outdoor", "parking", "av", "accessible", "alcohol"],
+    eventTypes: ["wedding", "corporate", "cultural"],
+    featured: true,
+    description: "Historic estate with stunning architecture and sculpture gardens.",
+    priceDay: 120,
+    priceNight: 160,
+    hasBarAddOn: true,
+    barAddOnCost: 18,
+    partners: {
+      catering: "Guild Food Group",
+      sound: "AudioFX Productions",
+      decor: "Elegant Events Decor"
+    }
+  },
+  {
+    id: 2,
+    name: "Claireport Place",
+    location: "etobicoke",
+    locationDisplay: "Etobicoke",
+    rating: 4.8,
+    reviewCount: 23,
+    capacitySeated: 800,
+    capacityStanding: 1000,
+    image: "[images.unsplash.com](https://images.unsplash.com/photo-1464366400600-7168b8af9bc3?w=600&q=80)",
+    amenities: ["catering", "outdoor", "parking", "av", "accessible", "alcohol"],
+    eventTypes: ["wedding", "corporate", "birthday", "cultural"],
+    featured: true,
+    description: "Versatile venue with updated facilities and multiple banquet halls.",
+    priceDay: 100,
+    priceNight: 140,
+    hasBarAddOn: true,
+    barAddOnCost: 15,
+    partners: {
+      catering: "Maison de Catering",
+      sound: "AV Toronto",
+      decor: "Luxe Decor Co."
+    }
+  },
+  {
+    id: 3,
+    name: "Crystal Grand Banquet Hall",
+    location: "mississauga",
+    locationDisplay: "Mississauga",
+    rating: 5.0,
+    reviewCount: 21,
+    capacitySeated: 300,
+    capacityStanding: 300,
+    image: "[images.unsplash.com](https://images.unsplash.com/photo-1505236858219-8359eb29e329?w=600&q=80)",
+    amenities: ["catering", "parking", "av", "accessible", "alcohol"],
+    eventTypes: ["wedding", "corporate", "birthday"],
+    featured: true,
+    description: "Elegant venue known for exceptional service and ambiance.",
+    priceDay: 139,
+    priceNight: 239,
+    hasBarAddOn: true,
+    barAddOnCost: 20,
+    partners: {
+      catering: "Grand Cuisine",
+      sound: null,
+      decor: "Crystal Designs"
+    }
+  },
+  {
+    id: 4,
+    name: "Casa Ricca Banquet Hall",
+    location: "north-york",
+    locationDisplay: "North York",
+    rating: 4.9,
+    reviewCount: 92,
+    capacitySeated: 350,
+    capacityStanding: 500,
+    image: "[images.unsplash.com](https://images.unsplash.com/photo-1478146896981-b80fe463b330?w=600&q=80)",
+    amenities: ["catering", "parking", "av", "accessible", "alcohol"],
+    eventTypes: ["wedding", "corporate", "birthday", "cultural"],
+    featured: true,
+    description: "Popular North York venue with customizable event packages.",
+    priceDay: 95,
+    priceNight: 145,
+    hasBarAddOn: false,
+    barAddOnCost: 0,
+    partners: {
+      catering: null,
+      sound: null,
+      decor: "Fab Weddings Co."
+    }
+  }
+];
+
+// ========================================
+// App State
+// ========================================
+let state = {
+  venues: [...venueData],
+  filteredVenues: [...venueData],
+  compareList: [],
+  filters: {
+    guestCount: null,
+    location: "",
+    priceMin: null,
+    priceMax: null,
+    capacities: [],
+    amenities: [],
+    eventTypes: [],
+    extras: [] // add bar/partner filters
+  },
+  sortBy: "rating"
+};
+
+// ========================================
+// DOM Elements
+// ========================================
+const elements = {
+  venueGrid: document.getElementById("venue-grid"),
+  venueCount: document.getElementById("venue-count"),
+  guestCount: document.getElementById("guest-count"),
+  locationSelect: document.getElementById("location-select"),
+  searchBtn: document.getElementById("search-btn"),
+  priceMin: document.getElementById("price-min"),
+  priceMax: document.getElementById("price-max"),
+  sortSelect: document.getElementById("sort-select"),
+  clearFilters: document.getElementById("clear-filters"),
+  applyFilters: document.getElementById("apply-filters"),
+  compareTray: document.getElementById("compare-tray"),
+  compareItems: document.getElementById("compare-items"),
+  compareCount: document.getElementById("compare-count"),
+  compareBtn: document.getElementById("compare-btn"),
+  clearCompare: document.getElementById("clear-compare"),
+  compareModal: document.getElementById("compare-modal"),
+  comparisonTable: document.getElementById("comparison-table"),
+  modalClose: document.getElementById("modal-close"),
+  closeModal: document.getElementById("close-modal")
+};
+
+// ========================================
+// Utility Functions
+// ========================================
+function getCapacityCategory(capacity) {
+  if (capacity < 100) return "small";
+  if (capacity <= 300) return "medium";
+  if (capacity <= 500) return "large";
+  return "xlarge";
+}
+
+const amenityLabels = {
+  catering: "On-Site Catering",
+  outdoor: "Outdoor Space",
+  parking: "Free Parking",
+  av: "A/V Equipment",
+  accessible: "Wheelchair Accessible",
+  alcohol: "Licensed Bar"
+};
+
+// ========================================
+// Render Venues
+// ========================================
+function renderVenueCard(v) {
+  const isSelected = state.compareList.some(item => item.id === v.id);
+  const topAmenities = v.amenities.slice(0, 4);
+
+  return `
+    <article class="venue-card ${isSelected ? "selected" : ""}" data-id="${v.id}">
+      <div class="venue-card-image">
+        <img src="${v.image}" alt="${v.name}" loading="lazy">
+        ${v.featured ? '<span class="venue-badge">Featured</span>' : ""}
+      </div>
+
+      <div class="venue-card-body">
+        <div class="venue-card-header">
+          <div>
+            <h3 class="venue-card-title">${v.name}</h3>
+            <p class="venue-card-location">${v.locationDisplay}</p>
+          </div>
+          <div class="venue-rating">
+            <span>★</span><span>${v.rating}</span>
+            <span style="color: var(--color-text-muted); font-weight:400">(${v.reviewCount})</span>
+          </div>
+        </div>
+
+        <div class="venue-card-details">
+          <div class="venue-detail">
+            <span class="venue-detail-label">Daytime Price</span>
+            <span class="venue-detail-value">$${v.priceDay}/pp</span>
+          </div>
+          <div class="venue-detail">
+            <span class="venue-detail-label">Nighttime Price</span>
+            <span class="venue-detail-value">$${v.priceNight}/pp</span>
+          </div>
+          <div class="venue-detail">
+            <span class="venue-detail-label">Capacity</span>
+            <span class="venue-detail-value">Up to ${v.capacitySeated}</span>
+          </div>
+        </div>
+
+        <div class="venue-partners">
+          ${v.partners.catering ? `<p><strong>Catering Partner:</strong> ${v.partners.catering}</p>` : ""}
+          ${v.partners.sound ? `<p><strong>Sound Partner:</strong> ${v.partners.sound}</p>` : ""}
+          ${v.partners.decor ? `<p><strong>Decorator:</strong> ${v.partners.decor}</p>` : ""}
+          ${v.hasBarAddOn ? `<p><strong>Alcohol Bar Add‑On:</strong> +$${v.barAddOnCost}/pp</p>` : ""}
+        </div>
+
+        <div class="venue-amenities">
+          ${topAmenities.map(a => `<span class="amenity-tag">${amenityLabels[a]}</span>`).join("")}
+        </div>
+
+        <div class="venue-card-actions">
+          <button class="btn btn-secondary btn-sm compare-toggle" data-id="${v.id}">
+            ${isSelected ? "✓ Added" : "Add to Compare"}
+          </button>
+          <button class="btn btn-primary btn-sm">View Details</button>
+        </div>
+      </div>
+    </article>
+  `;
+}
+
+function renderVenues() {
+  elements.venueCount.textContent = state.filteredVenues.length;
+  elements.venueGrid.innerHTML =
+    state.filteredVenues.length === 0
+      ? `<div class="empty-state"><div class="empty-state-icon">🏛️</div><h3>No venues found</h3></div>`
+      : state.filteredVenues.map(renderVenueCard).join("");
+
+  document.querySelectorAll(".compare-toggle").forEach(btn =>
+    btn.addEventListener("click", e => toggleCompare(parseInt(e.target.dataset.id)))
+  );
+}
+
+// ========================================
+// Compare Tray & Modal
+// ========================================
+function renderCompareTray() {
+  if (state.compareList.length === 0) {
+    elements.compareTray.classList.remove("visible");
+    return;
+  }
+
+  elements.compareTray.classList.add("visible");
+  elements.compareCount.textContent = state.compareList.length;
+  elements.compareBtn.disabled = state.compareList.length < 2;
+
+  elements.compareItems.innerHTML = state.compareList
+    .map(
+      v => `
+      <div class="compare-item" data-id="${v.id}">
+        <div class="compare-item-image">
+          <img src="${v.image}" alt="${v.name}">
+        </div>
+        <div class="compare-item-info">
+          <div class="compare-item-name">${v.name}</div>
+          <div class="compare-item-location">${v.locationDisplay}</div>
+        </div>
+        <button class="compare-item-remove" data-id="${v.id}">&times;</button>
+      </div>
+    `
+    )
+    .join("");
+
+  document.querySelectorAll(".compare-item-remove").forEach(btn =>
+    btn.addEventListener("click", e => toggleCompare(parseInt(e.target.dataset.id)))
+  );
+}
+
+function renderComparisonTable() {
+  const venues = state.compareList;
+
+  const rows = [
+    { label: "Location", get: v => v.locationDisplay },
+    { label: "Rating", get: v => `★ ${v.rating} (${v.reviewCount})` },
+    { label: "Daytime Price", get: v => `$${v.priceDay}/pp` },
+    { label: "Nighttime Price", get: v => `$${v.priceNight}/pp` },
+    { label: "Alcohol Bar Add‑On", get: v => (v.hasBarAddOn ? `$${v.barAddOnCost}/pp` : "N/A") },
+    { label: "Seated Capacity", get: v => v.capacitySeated },
+    { label: "Standing Capacity", get: v => v.capacityStanding },
+    { label: "Catering Partner", get: v => v.partners?.catering || "In‑house" },
+    { label: "Sound Partner", get: v => v.partners?.sound || "In‑house" },
+    { label: "Decorator", get: v => v.partners?.decor || "In‑house" },
+    { label: "On‑Site Catering", get: v => (v.amenities.includes("catering") ? "✓" : "—"), isBool: true },
+    { label: "Outdoor Space", get: v => (v.amenities.includes("outdoor") ? "✓" : "—"), isBool: true },
+    { label: "Free Parking", get: v => (v.amenities.includes("parking") ? "✓" : "—"), isBool: true },
+    { label: "A/V Equipment", get: v => (v.amenities.includes("av") ? "✓" : "—"), isBool: true },
+    { label: "Wheelchair Accessible", get: v => (v.amenities.includes("accessible") ? "✓" : "—"), isBool: true },
+    { label: "Licensed Bar", get: v => (v.amenities.includes("alcohol") ? "✓" : "—"), isBool: true }
+  ];
+
+  let html = `
+    <tr class="venue-header">
+      <th></th>
+      ${venues.map(v => `<td><strong>${v.name}</strong></td>`).join("")}
+    </tr>
+  `;
+
+  html += rows
+    .map(
+      r => `
+    <tr>
+      <th>${r.label}</th>
+      ${venues
+        .map(v => {
+          const val = r.get(v);
+          const cls = r.isBool ? (val === "✓" ? "check" : "cross") : "";
+          return `<td class="${cls}">${val}</td>`;
+        })
+        .join("")}
+    </tr>
+  `
+    )
+    .join("");
+
+  elements.comparisonTable.innerHTML = html;
+}
+
+// ========================================
+// Filters
+// ========================================
+function collectFilters() {
+  state.filters.guestCount = elements.guestCount.value ? parseInt(elements.guestCount.value) : null;
+  state.filters.location = elements.locationSelect.value;
+  state.filters.priceMin = elements.priceMin.value ? parseInt(elements.priceMin.value) : null;
+  state.filters.priceMax = elements.priceMax.value ? parseInt(elements.priceMax.value) : null;
+  state.filters.capacities = Array.from(document.querySelectorAll('input[name="capacity"]:checked')).map(cb => cb.value);
+  state.filters.amenities = Array.from(document.querySelectorAll('input[name="amenity"]:checked')).map(cb => cb.value);
+  state.filters.eventTypes = Array.from(document.querySelectorAll('input[name="event"]:checked')).map(cb => cb.value);
+  state.filters.extras = Array.from(document.querySelectorAll('input[name="extra"]:checked')).map(cb => cb.value);
+}
+
+function applyFilters() {
+  collectFilters();
+  const f = state.filters;
+  let results = [...state.venues];
+
+  if (f.location) results = results.filter(v => v.location === f.location);
+  if (f.guestCount) results = results.filter(v => v.capacitySeated >= f.guestCount);
+  if (f.priceMin) results = results.filter(v => Math.min(v.priceDay, v.priceNight) >= f.priceMin);
+  if (f.priceMax) results = results.filter(v => Math.max(v.priceDay, v.priceNight) <= f.priceMax);
+
+  if (f.capacities.length)
+    results = results.filter(v => f.capacities.includes(getCapacityCategory(v.capacitySeated)));
+  if (f.amenities.length)
+    results = results.filter(v => f.amenities.every(a => v.amenities.includes(a)));
+  if (f.eventTypes.length)
+    results = results.filter(v => f.eventTypes.some(e => v.eventTypes.includes(e)));
+
+  // new extras filters
+  if (f.extras.includes("bar")) results = results.filter(v => v.hasBarAddOn);
+  if (f.extras.includes("partners"))
+    results = results.filter(v => Object.values(v.partners).some(p => p));
+
+  // sort
+  results = sortVenues(results);
+  state.filteredVenues = results;
+  renderVenues();
+}
+
+function sortVenues(arr) {
+  switch (state.sortBy) {
+    case "rating":
+      return arr.sort((a, b) => b.rating - a.rating);
+    case "price-low":
+      return arr.sort((a, b) => a.priceDay - b.priceDay);
+    case "price-high":
+      return arr.sort((a, b) => b.priceNight - a.priceNight);
+    default:
+      return arr;
+  }
+}
+
+function clearAllFilters() {
+  document.querySelectorAll(".filters-sidebar input, .filters-sidebar select").forEach(el => {
+    if (el.type === "checkbox" || el.type === "radio") el.checked = false;
+    else el.value = "";
+  });
+  state.filters = { guestCount: null, location: "", priceMin: null, priceMax: null, capacities: [], amenities: [], eventTypes: [], extras: [] };
+  applyFilters();
+}
+
+// ========================================
+// Compare Logic
+// ========================================
+function toggleCompare(id) {
+  const found = state.venues.find(v => v.id === id);
+  const existing = state.compareList.findIndex(v => v.id === id);
+
+  if (existing > -1) state.compareList.splice(existing, 1);
+  else if (state.compareList.length < 4) state.compareList.push(found);
+  else return alert("You can compare up to 4 venues.");
+
+  renderVenues();
+  renderCompareTray();
+}
+
+function clearCompareList() {
+  state.compareList = [];
+  renderVenues();
+  renderCompareTray();
+}
+
+function showCompareModal() {
+  if (state.compareList.length < 2) return;
+  renderComparisonTable();
+  elements.compareModal.classList.add("visible");
+  document.body.style.overflow = "hidden";
+}
+
+function hideCompareModal() {
+  elements.compareModal.classList.remove("visible");
+  document.body.style.overflow = "";
+}
+
+// ========================================
+// Init Listeners
+// ========================================
+function initListeners() {
+  elements.searchBtn.addEventListener("click", applyFilters);
+  elements.applyFilters.addEventListener("click", applyFilters);
+  elements.clearFilters.addEventListener("click", clearAllFilters);
+  elements.sortSelect.addEventListener("change", e => {
+    state.sortBy = e.target.value;
+    applyFilters();
+  });
+  elements.compareBtn.addEventListener("click", showCompareModal);
+  elements.clearCompare.addEventListener("click", clearCompareList);
+  elements.modalClose.addEventListener("click", hideCompareModal);
+  elements.closeModal.addEventListener("click", hideCompareModal);
+  document.querySelector(".modal-overlay").addEventListener("click", hideCompareModal);
+}
+
+function init() {
+  initListeners();
+  renderVenues();
+}
+
+document.addEventListener("DOMContentLoaded", init);
